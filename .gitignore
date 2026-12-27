@@ -1,0 +1,23 @@
+# Secrets: Datadog keys live in .env (or any file passed with --env-file).
+# Only the placeholder template .env.example is committed.
+.env
+.env.*
+*.env
+!.env.example
+
+# Generated output: can contain your hostnames, drive names and timings
+*_report.md
+*_report.png
+*_timeseries.csv
+*.log
+reports/
+
+# fio test files, in case a run is interrupted before cleanup
+fio-test.bin
+fio-check.bin
+
+# Python / editor clutter
+__pycache__/
+*.pyc
+.vscode/
+.idea/

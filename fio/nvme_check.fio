@@ -1,0 +1,48 @@
+; Quick fio sanity check: does fio work, and does it hit the drive you expect?
+;
+; Run it against a folder on the NVMe (takes about 25 seconds):
+;
+;   sudo TARGET_DIR=/mnt/nvme fio fio/nvme_check.fio
+;
+; Then read the "Disk stats" lines at the very end of the output, e.g.
+;
+;   Disk stats (read/write):
+;     nvme0n1: ios=81203/2410, merge=0/0, ticks=..., util=97.12%
+;
+; That is the block device fio actually read from and wrote to.
+;   - nvme0n1 (or nvme1n1 ...)   right drive: this is the --disk name for the API scripts
+;   - sda, sdb, mmcblk0 ...      wrong drive: TARGET_DIR is not on the NVMe
+;   - dm-0, md0 ...              LVM, LUKS or RAID: look for an nvme line under it
+;                                ("aggrios" / "slaves"), or run: lsblk -s $(findmnt -no SOURCE --target DIR)
+;   - no Disk stats at all       the folder is on tmpfs, NFS or similar, not a local disk
+;
+; You can also watch it live from a second terminal:  iostat -dx 1   (or: sudo nvme list)
+;
+; Safe to run: it only writes one 256 MiB file, fio-check.bin, inside TARGET_DIR,
+; and deletes it at the end. It never touches the raw device or other files.
+; Always set TARGET_DIR on the command line, as shown above.
+
+[global]
+directory=${TARGET_DIR}
+filename=fio-check.bin
+size=256M
+ioengine=libaio
+direct=1
+time_based
+runtime=10
+group_reporting
+
+; 1) Sequential write: large blocks, should show high MB/s
+[seq-write]
+rw=write
+bs=1M
+iodepth=8
+
+; 2) Random read: small blocks, many in flight, should show high IOPS.
+;    stonewall = wait for the write job to finish first.
+[rand-read]
+stonewall
+rw=randread
+bs=4k
+iodepth=32
+unlink=1
