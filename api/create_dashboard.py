@@ -10,8 +10,8 @@ PUT /api/v1/dashboard/{id}; otherwise it is created with POST /api/v1/dashboard.
 
 Examples:
   python3 api/create_dashboard.py --dry-run                 # print the JSON, send nothing
-  python3 api/create_dashboard.py                           # all hosts, nvme0n1
-  python3 api/create_dashboard.py --host db-01 --disk nvme1n1
+  python3 api/create_dashboard.py                           # all hosts and disks
+  python3 api/create_dashboard.py --host <hostname> --disk <disk>
   python3 api/create_dashboard.py --title "Lab NVMe" --site datadoghq.eu
   python3 api/create_dashboard.py --title "Lab NVMe" --delete
 """
@@ -65,7 +65,7 @@ def build_dashboard(args, title):
             {"name": "nvme_device", "prefix": "nvme_device", "available_values": [],
              "defaults": [args.nvme_device or "*"]},
             {"name": "disk", "prefix": "device", "available_values": [],
-             "defaults": [args.disk]},
+             "defaults": [args.disk or "*"]},
         ],
         "widgets": [
             # Health at a glance (worst value across whatever is selected)

@@ -1,16 +1,16 @@
 ; Quick fio sanity check: does fio work, and does it hit the drive you expect?
 ;
-; Run it against a folder on the NVMe (takes about 25 seconds):
+; Run it against a folder you created on the NVMe's mount point (takes about 25 seconds):
 ;
-;   sudo TARGET_DIR=/mnt/nvme fio fio/nvme_check.fio
+;   sudo TARGET_DIR=<test-folder> fio fio/nvme_check.fio
 ;
 ; Then read the "Disk stats" lines at the very end of the output, e.g.
 ;
 ;   Disk stats (read/write):
-;     nvme0n1: ios=81203/2410, merge=0/0, ticks=..., util=97.12%
+;     nvmeXnY: ios=81203/2410, merge=0/0, ticks=..., util=97.12%
 ;
 ; That is the block device fio actually read from and wrote to.
-;   - nvme0n1 (or nvme1n1 ...)   right drive: this is the --disk name for the API scripts
+;   - nvmeXnY (X, Y = numbers)   an NVMe drive: this is the --disk name for the API scripts
 ;   - sda, sdb, mmcblk0 ...      wrong drive: TARGET_DIR is not on the NVMe
 ;   - dm-0, md0 ...              LVM, LUKS or RAID: look for an nvme line under it
 ;                                ("aggrios" / "slaves"), or run: lsblk -s $(findmnt -no SOURCE --target DIR)

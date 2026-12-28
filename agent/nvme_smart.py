@@ -7,12 +7,12 @@ Install locations (setup_nvme_monitoring.sh puts them there):
 The Agent runs as the unprivileged `dd-agent` user, and `nvme smart-log`
 needs root, so by default this check calls nvme through a narrow sudoers rule
 (one line per drive, exact arguments):
-  dd-agent ALL=(root) NOPASSWD: /usr/sbin/nvme smart-log /dev/nvme0 -o json
+  dd-agent ALL=(root) NOPASSWD: /usr/sbin/nvme smart-log /dev/nvmeX -o json
 
 Config (one instance per drive):
   init_config:
   instances:
-    - device: /dev/nvme0          # required: controller or namespace
+    - device: /dev/nvmeX          # required: controller or namespace
       nvme_bin: /usr/sbin/nvme    # optional: default is whatever `nvme` is on PATH
       use_sudo: true              # optional: false if the Agent can run nvme itself
       sudo_bin: /usr/bin/sudo     # optional
@@ -74,7 +74,7 @@ class NvmeSmartCheck(AgentCheck):
     def check(self, instance):
         device = instance.get("device")
         if not device:
-            raise ValueError("nvme_smart: each instance needs a 'device', e.g. /dev/nvme0")
+            raise ValueError("nvme_smart: each instance needs a 'device', in the form /dev/nvmeX")
         tags = list(instance.get("tags") or []) + ["nvme_device:" + device]
         nvme_bin = instance.get("nvme_bin") or DEFAULT_NVME_BIN
         cmd = [nvme_bin, "smart-log", device, "-o", "json"]

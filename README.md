@@ -54,6 +54,16 @@ Everything assumes Linux. The API scripts use only the Python standard library, 
 
 ## Quick start
 
+Replace the placeholders here and in the examples below, including the `<` and `>`, with your own values:
+
+| Placeholder | Meaning |
+|---|---|
+| `<drive>` | NVMe controller, in the form `/dev/nvmeX` (see `sudo nvme list` or `ls /dev/nvme*`) |
+| `<disk>` | Block device name, in the form `nvmeXnY` (see `lsblk`, or section 4) |
+| `<mount-point>` | Where the NVMe is mounted (see `lsblk`) |
+| `<test-folder>` | Folder you create inside that mount point for the fio test files |
+| `<hostname>` | The machine's Datadog hostname (`sudo datadog-agent hostname`) |
+
 ```bash
 git clone <this repo> && cd nvme-health-analytics
 chmod +x agent/*.sh fio/*.sh api/*.py
@@ -67,9 +77,10 @@ python3 api/create_dashboard.py
 python3 api/create_monitors.py --notify @you@example.com
 
 # 3. On the NVMe machine: confirm fio hits the right drive, generate load, then report on it
-sudo TARGET_DIR=/mnt/nvme fio fio/nvme_check.fio | tail -n 4
-sudo ./fio/nvme_load.sh --dir /mnt/nvme --hours 0.5 | tee nvme_load.log
-python3 api/nvme_report.py --host "$(sudo datadog-agent hostname)" --log nvme_load.log
+sudo mkdir -p <mount-point>/nvme-test    # this folder is your <test-folder>
+sudo TARGET_DIR=<test-folder> fio fio/nvme_check.fio | tail -n 4    # shows your <disk>
+sudo ./fio/nvme_load.sh --dir <test-folder> --hours 0.5 | tee nvme_load.log
+python3 api/nvme_report.py --host <hostname> --disk <disk> --log nvme_load.log
 ```
 
 ## 1. Install the check
@@ -82,7 +93,7 @@ sudo ./agent/setup_nvme_monitoring.sh --help
 
 | Flag | Default | Meaning |
 |---|---|---|
-| `-d, --device DEV` | every NVMe controller found | Drive to monitor, e.g. `/dev/nvme0`. Repeatable. |
+| `-d, --device DEV` | every NVMe controller found | Drive to monitor, in the form `/dev/nvmeX`. Repeatable. |
 | `-n, --hostname NAME` | leave unchanged | Set a fixed hostname in the Agent config |
 | `-t, --tag KEY:VALUE` | none | Extra tag on the check's metrics. Repeatable. |
 | `-i, --interval SECONDS` | `60` | How often the check runs |
@@ -97,8 +108,8 @@ sudo ./agent/setup_nvme_monitoring.sh --help
 ```bash
 sudo ./agent/setup_nvme_monitoring.sh                                   # all drives, defaults
 sudo ./agent/setup_nvme_monitoring.sh --tools-only                      # before the Agent is installed
-sudo ./agent/setup_nvme_monitoring.sh -d /dev/nvme0 -d /dev/nvme1 -t env:lab -t team:storage
-sudo ./agent/setup_nvme_monitoring.sh --device /dev/nvme0 --hostname nvme-lab --interval 30
+sudo ./agent/setup_nvme_monitoring.sh -d <drive> -d <another-drive> -t env:lab -t team:storage
+sudo ./agent/setup_nvme_monitoring.sh --device <drive> --hostname <hostname> --interval 30
 sudo ./agent/setup_nvme_monitoring.sh --uninstall
 ```
 
@@ -128,8 +139,8 @@ Every API script shares these flags. A flag wins over an environment variable, w
 | `--env-file PATH` | | `./.env`, if present | Where to load keys and settings from |
 | `--site SITE` | `DD_SITE` | `datadoghq.com` | Your Datadog site, e.g. `us5.datadoghq.com`, `datadoghq.eu`. A wrong site shows up as 403 errors. |
 | `--host NAME` | `DD_HOST` | all hosts | Datadog hostname of the NVMe machine |
-| `--nvme-device DEV` | `NVME_DEVICE` | all drives | Drive the check reports on, e.g. `/dev/nvme1` |
-| `--disk NAME` | `NVME_DISK` | from `--nvme-device`, else `nvme0n1` | Block device for `system.io.*` metrics (see `lsblk`) |
+| `--nvme-device DEV` | `NVME_DEVICE` | all drives | Drive the check reports on, in the form `/dev/nvmeX` |
+| `--disk NAME` | `NVME_DISK` | namespace 1 of `--nvme-device`, if given; else all disks | Block device for `system.io.*` metrics, in the form `nvmeXnY` (see `lsblk`). The report needs this or `--nvme-device`. |
 
 ## 3. Dashboard and alerts as code
 
@@ -137,8 +148,8 @@ Every API script shares these flags. A flag wins over an environment variable, w
 
 ```bash
 python3 api/create_dashboard.py --dry-run                     # see the JSON that would be sent
-python3 api/create_dashboard.py                               # one dashboard for all hosts
-python3 api/create_dashboard.py --host db-01 --disk nvme1n1   # its own dashboard, preset to one machine
+python3 api/create_dashboard.py                               # one dashboard for all hosts and disks
+python3 api/create_dashboard.py --host <hostname> --disk <disk>   # its own dashboard, preset to one machine
 python3 api/create_dashboard.py --title "Lab NVMe" --site datadoghq.eu
 python3 api/create_dashboard.py --title "Lab NVMe" --delete
 ```
@@ -150,7 +161,7 @@ The dashboard has `$host`, `$nvme_device` and `$disk` template variables, so you
 ```bash
 python3 api/create_monitors.py --dry-run
 python3 api/create_monitors.py --notify @you@example.com --notify @slack-ops
-python3 api/create_monitors.py --host db-01 --temp-warning 60 --temp-critical 68
+python3 api/create_monitors.py --host <hostname> --temp-warning 60 --temp-critical 68
 python3 api/create_monitors.py --tag env:prod --spare-warning 40 --spare-critical 25
 python3 api/create_monitors.py --delete
 ```
@@ -173,21 +184,21 @@ The five monitors are temperature, SMART critical warning, available spare, new 
 Before a long load test, run the sample job in `fio/nvme_check.fio`. It takes about 25 seconds and writes one 256 MiB file (`fio-check.bin`), which it deletes afterwards:
 
 ```bash
-sudo TARGET_DIR=/mnt/nvme fio fio/nvme_check.fio
+sudo TARGET_DIR=<test-folder> fio fio/nvme_check.fio
 ```
 
 The last lines of the output name the block device fio actually used:
 
 ```
 Disk stats (read/write):
-  nvme0n1: ios=81203/2410, merge=0/0, ticks=..., util=97.12%
+  nvmeXnY: ios=81203/2410, merge=0/0, ticks=..., util=97.12%
 ```
 
 | You see | Meaning |
 |---|---|
-| `nvme0n1`, `nvme1n1`, ... | Right drive. That name is the `--disk` value for the API scripts. |
+| `nvmeXnY` (`X` and `Y` are numbers) | An NVMe drive. If there are several, check it's the one you mean to test. That name is the `--disk` value for the API scripts. |
 | `sda`, `sdb`, `mmcblk0`, ... | Wrong drive. The folder isn't on the NVMe. |
-| `dm-0`, `md0`, ... | LVM, LUKS or RAID on top. Check the lines under it, or run `lsblk -s $(findmnt -no SOURCE --target /mnt/nvme)`. |
+| `dm-0`, `md0`, ... | LVM, LUKS or RAID on top. Check the lines under it, or run `lsblk -s $(findmnt -no SOURCE --target <test-folder>)`. |
 | No `Disk stats` section | The folder is on tmpfs, NFS or similar, not a local disk. |
 
 The job also prints `seq-write` bandwidth and `rand-read` IOPS. On an NVMe, expect hundreds of MB/s or more for the write, and tens of thousands of IOPS or more for the read. Much lower numbers usually mean the wrong drive. If you get `engine libaio not loadable`, change `ioengine=libaio` in `fio/nvme_check.fio` to `io_uring` or `psync`.
@@ -213,10 +224,10 @@ sudo ./fio/nvme_load.sh --help
 | `--force` | off | Skip the check that the folder is on an NVMe |
 
 ```bash
-sudo ./fio/nvme_load.sh --dir /mnt/nvme --hours 0.5                         # 30-minute check
-sudo ./fio/nvme_load.sh -d /mnt/nvme -H 2 -b 60 -i 240 -s 1G                # shorter, smaller
-sudo ./fio/nvme_load.sh -d /data -p randwrite,randread --ioengine io_uring -t env:lab
-sudo -v && sudo nohup ./fio/nvme_load.sh --dir /mnt/nvme --hours 8 > nvme_load.log 2>&1 &   # overnight
+sudo ./fio/nvme_load.sh --dir <test-folder> --hours 0.5                     # 30-minute check
+sudo ./fio/nvme_load.sh -d <test-folder> -H 2 -b 60 -i 240 -s 1G            # shorter, smaller
+sudo ./fio/nvme_load.sh -d <test-folder> -p randwrite,randread --ioengine io_uring -t env:lab
+sudo -v && sudo nohup ./fio/nvme_load.sh --dir <test-folder> --hours 8 > nvme_load.log 2>&1 &   # overnight
 ```
 
 The script refuses to run unless the folder is on an NVMe device. It follows LVM, LUKS and RAID layers down to the disk. It keeps the machine awake and deletes its test file when it stops.
@@ -224,10 +235,10 @@ The script refuses to run unless the folder is on an NVMe device. It follows LVM
 ## 6. Pull the results back out
 
 ```bash
-python3 api/nvme_report.py --host db-01 --log nvme_load.log
-python3 api/nvme_report.py --host db-01 --hours 8
-python3 api/nvme_report.py --host db-01 --from "2026-12-17 22:00" --to "2026-12-18 06:00"
-python3 api/nvme_report.py --host db-01 --nvme-device /dev/nvme1 --hours 2 --out-dir reports/ --prefix nvme1
+python3 api/nvme_report.py --host <hostname> --disk <disk> --log nvme_load.log
+python3 api/nvme_report.py --host <hostname> --disk <disk> --hours 8
+python3 api/nvme_report.py --host <hostname> --disk <disk> --from "YYYY-MM-DD HH:MM" --to "YYYY-MM-DD HH:MM"
+python3 api/nvme_report.py --host <hostname> --disk <disk> --nvme-device <drive> --hours 2 --out-dir reports/ --prefix lab
 ```
 
 | Flag | Default | Meaning |
@@ -238,7 +249,7 @@ python3 api/nvme_report.py --host db-01 --nvme-device /dev/nvme1 --hours 2 --out
 | `--rollup SECONDS` | `60` | Seconds per data point |
 | `--no-chart` | off | Skip the PNG |
 
-The report needs `--host` (or `DD_HOST`), because it covers one machine. It writes `<prefix>_report.md` (load vs. idle comparison and whole-run stats), `<prefix>_timeseries.csv` (aligned data), and `<prefix>_report.png`. The PNG needs matplotlib: `pip install matplotlib` or `sudo apt install python3-matplotlib`.
+The report covers one disk on one machine, so it needs `--host` (or `DD_HOST`) and `--disk` (or `NVME_DISK`). `--nvme-device` can stand in for `--disk` if the drive uses namespace 1. On a machine with several NVMe drives, pass `--nvme-device` as well, or the SMART figures cover all of them. It writes `<prefix>_report.md` (load vs. idle comparison and whole-run stats), `<prefix>_timeseries.csv` (aligned data), and `<prefix>_report.png`. The PNG needs matplotlib: `pip install matplotlib`, or your distribution's package (often `python3-matplotlib`).
 
 ## Metrics
 
@@ -255,7 +266,7 @@ The report needs `--host` (or `DD_HOST`), because it covers one machine. It writ
 | `system.io.await`, `r_s`, `w_s`, `rkb_s`, `wkb_s`, `util` | Agent disk check | Latency, IOPS, throughput, utilization |
 | `nvme.load.active` | load script | 1 during a fio burst, 0 idle |
 
-Check metrics are tagged `nvme_device:/dev/nvmeN` plus any `--tag` values. Disk metrics are tagged `device:nvmeNn1`.
+Check metrics are tagged `nvme_device:/dev/nvmeX` plus any `--tag` values. Disk metrics are tagged `device:nvmeXnY`.
 
 ## Troubleshooting
 
@@ -263,7 +274,7 @@ Check metrics are tagged `nvme_device:/dev/nvmeN` plus any `--tag` values. Disk 
 |---|---|
 | HTTP 403 from the API scripts | `--site` / `DD_SITE` doesn't match your account, or the app key lacks a scope |
 | `No data returned` from the report | Wrong `--host` (check `sudo datadog-agent hostname`), wrong `--disk` (check `lsblk`), or the window is off |
-| `nvme.can_read_smart` is CRITICAL | Run `sudo -u dd-agent sudo -n $(which nvme) smart-log /dev/nvme0 -o json`. If it asks for a password, rerun the setup script. |
+| `nvme.can_read_smart` is CRITICAL | Run `sudo -u dd-agent sudo -n $(which nvme) smart-log <drive> -o json`. If it asks for a password, rerun the setup script. |
 | Load script says the folder isn't on an NVMe | Pick a folder on the NVMe (`findmnt --target DIR`), or `--force` if you're sure |
 | `fio: engine libaio not loadable` | `--ioengine io_uring` or `--ioengine psync` |
 
