@@ -269,7 +269,20 @@ python3 api/nvme_report.py --host <hostname> --disk <disk> --log nvme_load.log
 
 If the machine has more than one NVMe drive, add `--nvme-device <drive>` so temperature and wear come only from the drive you tested.
 
-For the PNG chart, install matplotlib first: `pip install matplotlib`, or your distribution's package (often `python3-matplotlib`).
+The PNG chart needs matplotlib. Without it, you still get the report and the CSV. Install it with your distribution's package manager; the package is often called `python3-matplotlib`. For example, on Ubuntu or Debian:
+
+```bash
+sudo apt install python3-matplotlib
+```
+
+If `pip install matplotlib` fails with `error: externally-managed-environment`, your distribution blocks system-wide `pip` installs to protect its own Python packages. Use the package above rather than `--break-system-packages`. If your distribution has no such package, use a virtual environment:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install matplotlib
+```
+
+Then run the report with `.venv/bin/python` instead of `python3`.
 
 **You should see:** the report printed to the terminal, and three files:
 

@@ -249,7 +249,7 @@ python3 api/nvme_report.py --host <hostname> --disk <disk> --nvme-device <drive>
 | `--rollup SECONDS` | `60` | Seconds per data point |
 | `--no-chart` | off | Skip the PNG |
 
-The report covers one disk on one machine, so it needs `--host` (or `DD_HOST`) and `--disk` (or `NVME_DISK`). `--nvme-device` can stand in for `--disk` if the drive uses namespace 1. On a machine with several NVMe drives, pass `--nvme-device` as well, or the SMART figures cover all of them. It writes `<prefix>_report.md` (load vs. idle comparison and whole-run stats), `<prefix>_timeseries.csv` (aligned data), and `<prefix>_report.png`. The PNG needs matplotlib: `pip install matplotlib`, or your distribution's package (often `python3-matplotlib`).
+The report covers one disk on one machine, so it needs `--host` (or `DD_HOST`) and `--disk` (or `NVME_DISK`). `--nvme-device` can stand in for `--disk` if the drive uses namespace 1. On a machine with several NVMe drives, pass `--nvme-device` as well, or the SMART figures cover all of them. It writes `<prefix>_report.md` (load vs. idle comparison and whole-run stats), `<prefix>_timeseries.csv` (aligned data), and `<prefix>_report.png`. The PNG needs matplotlib: install your distribution's package (often `python3-matplotlib`), or use `pip` in a virtual environment.
 
 ## Metrics
 
@@ -276,6 +276,7 @@ Check metrics are tagged `nvme_device:/dev/nvmeX` plus any `--tag` values. Disk 
 | `No data returned` from the report | Wrong `--host` (check `sudo datadog-agent hostname`), wrong `--disk` (check `lsblk`), or the window is off |
 | `nvme.can_read_smart` is CRITICAL | Run `sudo -u dd-agent sudo -n $(which nvme) smart-log <drive> -o json`. If it asks for a password, rerun the setup script. |
 | Load script says the folder isn't on an NVMe | Pick a folder on the NVMe (`findmnt --target DIR`), or `--force` if you're sure |
+| `pip`: `externally-managed-environment` | Your distribution blocks system-wide `pip` installs. Install its matplotlib package (often `python3-matplotlib`), or use a virtual environment ([Step 13 of the guide](GETTING_STARTED.md#step-13-pull-the-report)). |
 | `fio: engine libaio not loadable` | `--ioengine io_uring` or `--ioengine psync` |
 
 Note: write amplification can't be computed from the standard SMART log, which only counts host writes. It needs NAND writes from a vendor-specific log.
