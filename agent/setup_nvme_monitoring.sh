@@ -132,7 +132,7 @@ check_agent_prereqs() {
   fi
   if ! command -v datadog-agent >/dev/null || [[ ! -d "${DD_DIR}" ]]; then
     fail "Datadog Agent not found (no datadog-agent command or no ${DD_DIR})." \
-      "Install it first (Datadog UI > Integrations > Agent), pass --agent-dir," \
+      "Install it first (Datadog UI > Integrations > Install Agents), pass --agent-dir," \
       "or use --tools-only to install just nvme-cli and fio."
   fi
   if ! id -u "${AGENT_USER}" >/dev/null 2>&1; then

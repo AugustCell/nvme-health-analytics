@@ -183,7 +183,7 @@ def write_chart(rows, path, args):
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError:
-        print("matplotlib not installed; skipping chart (pip install matplotlib, or your distribution's package)")
+        print("matplotlib not installed; skipping chart (install your distribution's package, often python3-matplotlib)")
         return
     x = [datetime.fromtimestamp(r["ts"]) for r in rows]
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(11, 6), sharex=True)

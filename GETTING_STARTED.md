@@ -128,7 +128,9 @@ The tests delete their own files when they finish, but keep the folder until you
    | `app.datadoghq.eu` | `datadoghq.eu` |
    | `ap1.datadoghq.com` | `ap1.datadoghq.com` |
 
-3. Go to **Integrations → Agent**, pick your Linux distribution, and run the one-line install command it shows on the NVMe machine.
+3. Go to **Integrations → Install Agents** and pick your Linux distribution. You want the regular Agent that runs directly on a Linux machine, not the Kubernetes, container or cloud service options.
+   Leave optional extras such as the OpenTelemetry Collector, APM and log collection off; this project doesn't need them.
+4. Run the one-line install command it shows on the NVMe machine.
    That command contains your API key. Don't paste it anywhere public or commit it.
 
 **You should see:** after a minute, `sudo datadog-agent status` prints a long report with `API Key status: API Key valid`. In Datadog, **Infrastructure → Host Map** shows your machine.
@@ -267,7 +269,20 @@ python3 api/nvme_report.py --host <hostname> --disk <disk> --log nvme_load.log
 
 If the machine has more than one NVMe drive, add `--nvme-device <drive>` so temperature and wear come only from the drive you tested.
 
-For the PNG chart, install matplotlib first: `pip install matplotlib`, or your distribution's package (often `python3-matplotlib`).
+The PNG chart needs matplotlib. Without it, you still get the report and the CSV. Install it with your distribution's package manager; the package is often called `python3-matplotlib`. For example, on Ubuntu or Debian:
+
+```bash
+sudo apt install python3-matplotlib
+```
+
+If `pip install matplotlib` fails with `error: externally-managed-environment`, your distribution blocks system-wide `pip` installs to protect its own Python packages. Use the package above rather than `--break-system-packages`. If your distribution has no such package, use a virtual environment:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install matplotlib
+```
+
+Then run the report with `.venv/bin/python` instead of `python3`.
 
 **You should see:** the report printed to the terminal, and three files:
 
