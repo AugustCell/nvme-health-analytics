@@ -227,10 +227,12 @@ sudo ./fio/nvme_load.sh --help
 sudo ./fio/nvme_load.sh --dir <test-folder> --hours 0.5                     # 30-minute check
 sudo ./fio/nvme_load.sh -d <test-folder> -H 2 -b 60 -i 240 -s 1G            # shorter, smaller
 sudo ./fio/nvme_load.sh -d <test-folder> -p randwrite,randread --ioengine io_uring -t env:lab
-sudo -v && sudo nohup ./fio/nvme_load.sh --dir <test-folder> --hours 8 > nvme_load.log 2>&1 &   # overnight
+sudo -v && sudo nohup ./fio/nvme_load.sh --dir <test-folder> --hours 8 --burst 60 > nvme_load.log 2>&1 &   # overnight
 ```
 
 The script refuses to run unless the folder is on an NVMe device. It follows LVM, LUKS and RAID layers down to the disk. It keeps the machine awake and deletes its test file when it stops.
+
+**Heat and wear:** long runs can make the SSD hot and use up some of its write endurance, so don't run them routinely. Read the warnings in [Step 12 of the guide](GETTING_STARTED.md#step-12-the-real-run-overnight) first.
 
 ## 6. Pull the results back out
 
