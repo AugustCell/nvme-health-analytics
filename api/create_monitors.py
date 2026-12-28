@@ -12,7 +12,7 @@ exists, updated (PUT /api/v1/monitor/{id}). Safe to run repeatedly.
 Examples:
   python3 api/create_monitors.py --dry-run
   python3 api/create_monitors.py --notify @you@example.com --notify @slack-ops
-  python3 api/create_monitors.py --host db-01 --temp-warning 60 --temp-critical 68
+  python3 api/create_monitors.py --host <hostname> --temp-warning 60 --temp-critical 68
   python3 api/create_monitors.py --tag env:prod --tag team:storage
   python3 api/create_monitors.py --delete
 """

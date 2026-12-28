@@ -47,10 +47,10 @@ Safety:
   -h, --help               Show this help.
 
 Examples:
-  sudo $0 --dir /mnt/nvme --hours 0.5                          # 30-minute check
-  sudo $0 -d /mnt/nvme -H 2 -b 60 -i 240 -s 1G                 # shorter, smaller
-  sudo $0 -d /data -p randwrite,randread --ioengine io_uring -t env:lab
-  sudo -v && sudo nohup $0 --dir /mnt/nvme --hours 8 > nvme_load.log 2>&1 &   # overnight
+  sudo $0 --dir <test-folder> --hours 0.5                      # 30-minute check
+  sudo $0 -d <test-folder> -H 2 -b 60 -i 240 -s 1G             # shorter, smaller
+  sudo $0 -d <test-folder> -p randwrite,randread --ioengine io_uring -t env:lab
+  sudo -v && sudo nohup $0 --dir <test-folder> --hours 8 > nvme_load.log 2>&1 &   # overnight
 USAGE
 }
 
@@ -109,7 +109,7 @@ fi
 on_nvme() {
   local src
   src="$(findmnt -no SOURCE --target "$1")" || return 1
-  src="${src%%\[*}"                       # btrfs: /dev/nvme0n1p2[/@home]
+  src="${src%%\[*}"                       # btrfs: /dev/nvmeXnYpZ[/@home]
   [[ "$src" == *nvme* ]] && return 0
   [[ -b "$src" ]] && lsblk -nso NAME "$src" 2>/dev/null | grep -q nvme
 }

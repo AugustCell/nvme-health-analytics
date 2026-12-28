@@ -8,13 +8,14 @@ resolution by default), lines the series up by timestamp, splits each point into
   <prefix>_timeseries.csv the aligned per-interval data
   <prefix>_report.png     chart (only if matplotlib is installed)
 
-A report covers one machine, so --host (or DD_HOST) is required.
+A report covers one disk on one machine, so --host (or DD_HOST) and --disk (or
+NVME_DISK) are required. --nvme-device can stand in for --disk (namespace 1).
 
 Examples:
-  python3 api/nvme_report.py --host db-01 --log nvme_load.log      # window from the load script log
-  python3 api/nvme_report.py --host db-01 --hours 8                # the last 8 hours
-  python3 api/nvme_report.py --host db-01 --from "2026-12-17 22:00" --to "2026-12-18 06:00"
-  python3 api/nvme_report.py --host db-01 --nvme-device /dev/nvme1 --hours 2 --out-dir reports/
+  python3 api/nvme_report.py --host <hostname> --disk <disk> --log nvme_load.log      # window from the load script log
+  python3 api/nvme_report.py --host <hostname> --disk <disk> --hours 8                # the last 8 hours
+  python3 api/nvme_report.py --host <hostname> --disk <disk> --from "YYYY-MM-DD HH:MM" --to "YYYY-MM-DD HH:MM"
+  python3 api/nvme_report.py --host <hostname> --disk <disk> --nvme-device <drive> --hours 2 --out-dir reports/
 """
 import argparse
 import csv
@@ -182,7 +183,7 @@ def write_chart(rows, path, args):
         matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError:
-        print("matplotlib not installed; skipping chart (sudo apt install python3-matplotlib)")
+        print("matplotlib not installed; skipping chart (pip install matplotlib, or your distribution's package)")
         return
     x = [datetime.fromtimestamp(r["ts"]) for r in rows]
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(11, 6), sharex=True)
@@ -223,6 +224,9 @@ def main():
     if not args.host:
         parser.error("--host (or DD_HOST) is required: the Datadog hostname of the machine. "
                      "Run `sudo datadog-agent hostname` on it to find it.")
+    if not args.disk:
+        parser.error("--disk (or NVME_DISK) is required: the NVMe's block device name, in the "
+                     "form nvmeXnY. Run `lsblk` on the machine to find it.")
     if args.end and not args.start:
         parser.error("--to only works with --from")
 

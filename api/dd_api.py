@@ -28,7 +28,6 @@ KNOWN_SITES = (
     "datadoghq.com", "us3.datadoghq.com", "us5.datadoghq.com",
     "datadoghq.eu", "ap1.datadoghq.com", "ap2.datadoghq.com", "ddog-gov.com",
 )
-DEFAULT_DISK = "nvme0n1"
 
 _site = DEFAULT_SITE
 
@@ -75,11 +74,11 @@ def common_parser():
     group.add_argument("--host", help="Datadog hostname of the NVMe machine "
                                       "(env DD_HOST; default: all hosts)")
     group.add_argument("--nvme-device", metavar="DEV",
-                       help="NVMe controller the check reports on, e.g. /dev/nvme1 "
+                       help="NVMe controller the check reports on, in the form /dev/nvmeX "
                             "(env NVME_DEVICE; default: all drives on the host)")
-    group.add_argument("--disk", help="block device name for system.io.* metrics, e.g. nvme1n1 "
-                                      "(env NVME_DISK; default: derived from --nvme-device, "
-                                      f"else {DEFAULT_DISK})")
+    group.add_argument("--disk", help="block device name for system.io.* metrics, in the form nvmeXnY "
+                                      "(env NVME_DISK; default: namespace 1 of --nvme-device "
+                                      "if given, else not set)")
     return parser
 
 
@@ -99,7 +98,7 @@ def parse_args(parser):
     args.host = args.host or os.environ.get("DD_HOST") or None
     args.nvme_device = args.nvme_device or os.environ.get("NVME_DEVICE") or None
     args.disk = (args.disk or os.environ.get("NVME_DISK")
-                 or _disk_from_device(args.nvme_device) or DEFAULT_DISK)
+                 or _disk_from_device(args.nvme_device))
 
     if args.site not in KNOWN_SITES:
         print(f"warning: '{args.site}' is not a known Datadog site "
@@ -109,7 +108,7 @@ def parse_args(parser):
 
 
 def _disk_from_device(device):
-    """/dev/nvme1 -> nvme1n1 (first namespace); /dev/nvme1n2 -> nvme1n2."""
+    """/dev/nvmeX -> nvmeXn1 (first namespace); /dev/nvmeXnY -> nvmeXnY."""
     if not device:
         return None
     name = os.path.basename(device)
@@ -130,7 +129,7 @@ def nvme_scope(args):
 
 def disk_scope(args):
     """Scope for the Agent's system.io.* disk metrics."""
-    return scope(args.host and f"host:{args.host}", f"device:{args.disk}")
+    return scope(args.host and f"host:{args.host}", args.disk and f"device:{args.disk}")
 
 
 # --------------------------------------------------------------------------

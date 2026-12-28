@@ -34,7 +34,7 @@ Installs nvme-cli and fio, installs the nvme_smart Agent check for one or more
 NVMe drives, allows the Agent user to read SMART data, and restarts the Agent.
 
 Drives:
-  -d, --device DEV        NVMe controller to monitor, e.g. /dev/nvme0. Repeat for
+  -d, --device DEV        NVMe controller to monitor, in the form /dev/nvmeX. Repeat for
                           several drives. Default: every NVMe controller found.
 
 Datadog Agent:
@@ -59,8 +59,8 @@ Modes:
 Examples:
   sudo $0                                   # all NVMe drives, keep hostname
   sudo $0 --tools-only                      # no Agent needed
-  sudo $0 -d /dev/nvme0 -d /dev/nvme1 -t env:lab -t team:storage
-  sudo $0 --device /dev/nvme0 --hostname nvme-lab --interval 30
+  sudo $0 -d <drive> -d <another-drive> -t env:lab -t team:storage
+  sudo $0 --device <drive> --hostname <hostname> --interval 30
   sudo $0 --skip-install --nvme-bin /usr/local/sbin/nvme
   sudo $0 --uninstall
 USAGE
@@ -107,7 +107,7 @@ validate_args() {
   # ${arr[@]+...} keeps empty arrays working under set -u on bash < 4.4.
   for dev in ${DEVICES[@]+"${DEVICES[@]}"}; do
     [[ "${dev}" =~ ^/dev/nvme[0-9]+(n[0-9]+)?$ ]] \
-      || fail "'${dev}' doesn't look like an NVMe device (expected e.g. /dev/nvme0)."
+      || fail "'${dev}' doesn't look like an NVMe device (expected the form /dev/nvmeX, where X is a number)."
   done
   for tag in ${TAGS[@]+"${TAGS[@]}"}; do
     [[ "${tag}" =~ ^[A-Za-z][A-Za-z0-9_./:-]*$ ]] \
@@ -173,7 +173,7 @@ install_tools() {
 }
 
 #######################################
-# Fill DEVICES with every NVMe controller (/dev/nvme0, /dev/nvme1, ...).
+# Fill DEVICES with every NVMe controller (/dev/nvmeX).
 #######################################
 detect_devices() {
   local dev
@@ -196,7 +196,7 @@ check_drives() {
   for dev in "${DEVICES[@]}"; do
     if ! "${NVME_BIN}" smart-log "${dev}" -o json >/dev/null; then
       fail "Can't read SMART data from ${dev}. Check the device name in" \
-        "'nvme list' (use the controller, e.g. /dev/nvme0)."
+        "'nvme list' (use the controller, in the form /dev/nvmeX)."
     fi
     echo "SMART data readable: ${dev}"
   done

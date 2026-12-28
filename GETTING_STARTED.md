@@ -14,6 +14,15 @@ The [README](README.md) is the reference for every flag. This guide covers the o
  Part E: later                              Step 14     change, rerun, remove
 ```
 
+**Placeholders:** drive names and folders differ between machines, so the commands use placeholders. Replace each one, including the `<` and `>`, with your own value:
+
+| Placeholder | Meaning | Where you get it |
+|---|---|---|
+| `<drive>` | The NVMe drive's device path, in the form `/dev/nvmeX` where `X` is a number | Step 3 |
+| `<test-folder>` | The folder you create on the NVMe for the load tests | Step 4 |
+| `<disk>` | The drive's disk name, in the form `nvmeXnY` | Step 4 |
+| `<hostname>` | The machine's name in Datadog | Step 6 |
+
 ---
 
 ## Part A: The NVMe machine (no Datadog yet)
@@ -28,7 +37,7 @@ lsblk -d -o NAME,MODEL,SIZE,TRAN    # all disks; NVMe ones show TRAN = nvme
 python3 --version                   # needs 3.8 or newer
 ```
 
-**You should see:** `/dev/nvme0` (and `/dev/nvme0n1`, `/dev/nvme0n1p1`, ...) and at least one disk with `nvme` in the `TRAN` column. If `/dev/nvme*` doesn't exist, this machine has no NVMe drive visible to Linux, and the rest won't work.
+**You should see:** one or more `/dev/nvme...` entries and at least one disk with `nvme` in the `TRAN` column. The number after `nvme` depends on the machine, and there is one per drive. If `/dev/nvme*` doesn't exist, this machine has no NVMe drive visible to Linux, and the rest won't work.
 
 ### Step 2: Get the code
 
@@ -48,43 +57,57 @@ This installs `nvme-cli` and `fio` and checks SMART data can be read. It doesn't
 sudo ./agent/setup_nvme_monitoring.sh --tools-only
 ```
 
-**You should see:** a table from `nvme list` showing your drive's model and size, then `SMART data readable: /dev/nvme0` and `Done.`
+**You should see:** a table from `nvme list` showing the model and size of each NVMe drive, then `SMART data readable:` followed by the drive's path, and `Done.` That path is your `<drive>`. If you have several drives, use the one you want to test.
 
 Optional: look at the raw health data the monitoring will send:
 
 ```bash
-sudo nvme smart-log /dev/nvme0
+sudo nvme smart-log <drive>
 ```
 
-### Step 4: Pick a test folder on the NVMe and prove fio hits it
+### Step 4: Create a test folder on the NVMe and prove fio hits it
 
-The load test writes a file (4 GB by default) into a folder you choose, and that folder must be on the NVMe. Find where the NVMe is mounted:
+fio tests the drive by writing and reading a real file (4 GB by default in the load test). Whichever drive holds that file is the drive being tested, so you need a folder on the NVMe. This folder is your `TARGET_DIR`.
+
+**1. Find where the NVMe is mounted:**
 
 ```bash
-lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS /dev/nvme0n1
+lsblk -o NAME,SIZE,FSTYPE,MOUNTPOINTS
 ```
 
-- **The NVMe has its own mount point** (e.g. `/mnt/nvme` or `/data`): use a folder there.
-- **Linux itself is installed on the NVMe** (mount point `/`): any normal folder works. Create one:
+Find the NVMe you want to test and look at the `MOUNTPOINTS` column for it and its partitions. Ignore `/boot` and `/boot/efi`.
+
+**2. Create a folder inside that mount point:**
+
+- **The NVMe has its own mount point:** create the folder there.
+  ```bash
+  sudo mkdir -p <mount-point>/nvme-test
+  ```
+- **Linux itself is installed on the NVMe** (mount point `/`): create it under `/var/tmp`.
   ```bash
   sudo mkdir -p /var/tmp/nvme-test
   ```
-- **No mount point and no filesystem:** the drive is empty. Partition and format it yourself first; this project never touches raw devices.
+- **It has a filesystem but no mount point:** mount it first, then create the folder there.
+- **It has no filesystem:** the drive may be empty. Partition, format and mount it yourself first; formatting erases anything on it. This project never touches raw devices.
 
-The examples below use `/mnt/nvme`. Replace it with your folder. Now run the 25-second check job:
+The full path of the folder you just created is your `<test-folder>`. Steps 11 and 12 use it again as `--dir`.
+
+**3. Run the 25-second check job,** with `TARGET_DIR` set to that folder:
 
 ```bash
-sudo TARGET_DIR=/mnt/nvme fio fio/nvme_check.fio
+sudo TARGET_DIR=<test-folder> fio fio/nvme_check.fio
 ```
 
-**You should see:** at the very end, a `Disk stats` section naming an NVMe device:
+**You should see:** at the very end, a `Disk stats` section naming your NVMe, with numbers in place of `X` and `Y`:
 
 ```
 Disk stats (read/write):
-  nvme0n1: ios=81203/2410, ...
+  nvmeXnY: ios=81203/2410, ...
 ```
 
-Write down that name (`nvme0n1` here). It's your **disk name**, which the API scripts call `--disk`. If it shows `sda` or anything other than an NVMe device, you picked a folder on another drive. Pick again. The README's section 4 explains `dm-0` and the other cases.
+Write down that name. It's your `<disk>`, which the API scripts call `--disk`. If it shows `sda` or a different NVMe, the folder is on another drive: go back and pick the right mount point. The README's section 4 explains `dm-0` and the other cases.
+
+The tests delete their own files when they finish, but keep the folder until you're done with Part D.
 
 ✅ **End of Part A:** the tools work, SMART is readable, and you have a test folder proven to be on the NVMe.
 
@@ -116,23 +139,23 @@ Write down that name (`nvme0n1` here). It's your **disk name**, which the API sc
 sudo ./agent/setup_nvme_monitoring.sh
 ```
 
-This finds every NVMe drive, installs the check, lets the Agent run *only* `nvme smart-log <drive> -o json` as root, and restarts the Agent. Use `-d /dev/nvme0` to monitor a single drive and `-t env:lab` to add tags. The README lists every option.
+This finds every NVMe drive, installs the check, lets the Agent run *only* `nvme smart-log <drive> -o json` as root, and restarts the Agent. Use `-d <drive>` to monitor a single drive and `-t env:lab` to add tags. The README lists every option.
 
 **You should see:** a test run of the check listing metrics such as `nvme.temperature_c` and `nvme.percent_used` with values, then:
 
 ```
 Datadog hostname of this machine (use it as --host / DD_HOST for the API scripts):
-  my-server
+  <hostname>
 ```
 
-Write down that **hostname**. You'll need it in Step 13.
+Write down that **hostname**. You'll need it in Steps 7 and 13.
 
 ### Step 7: Confirm the data arrives in Datadog
 
 Wait 2-3 minutes, then in Datadog open **Metrics → Explorer**:
 
-1. Graph `nvme.temperature_c`, filtered by `host:<your hostname>`.
-2. Graph `system.io.await`, filtered by `host:<your hostname>` and `device:<your disk name>`. This disk metric comes from the Agent's built-in disk check and needs no setup.
+1. Graph `nvme.temperature_c`, filtered by `host:<hostname>`.
+2. Graph `system.io.await`, filtered by `host:<hostname>` and `device:<disk>`. This disk metric comes from the Agent's built-in disk check and needs no setup.
 
 **You should see:** a line on both graphs. If `nvme.*` is missing, run `sudo datadog-agent check nvme_smart` and read the error. If `system.io.*` is missing for your disk, check the disk name from Step 4.
 
@@ -155,9 +178,10 @@ Then:
 
 ```bash
 cp .env.example .env
-nano .env        # paste both keys and set DD_SITE to your site from Step 5
 chmod 600 .env   # only you can read it
 ```
+
+Open `.env` in any text editor, paste both keys, and set `DD_SITE` to your site from Step 5.
 
 `.env` is in `.gitignore`, so it is never committed. Leave `DD_HOST` unset for now: without it, the dashboard and alerts cover every machine, so adding a second one later needs no changes.
 
@@ -168,16 +192,16 @@ chmod 600 .env   # only you can read it
 Preview first; this sends nothing:
 
 ```bash
-python3 api/create_dashboard.py --dry-run | head -40
+python3 api/create_dashboard.py --disk <disk> --dry-run | head -40
 ```
 
 Then create it:
 
 ```bash
-python3 api/create_dashboard.py
+python3 api/create_dashboard.py --disk <disk>
 ```
 
-If your disk name from Step 4 isn't `nvme0n1`, add `--disk <name>`.
+`--disk` sets which disk the dashboard shows first; use the disk name from Step 4.
 
 **You should see:**
 
@@ -211,7 +235,7 @@ Use your real email, or a Slack/PagerDuty handle you've connected in Datadog. Re
 A 15-minute run with short bursts, so you can watch results appear:
 
 ```bash
-sudo ./fio/nvme_load.sh --dir /mnt/nvme --hours 0.25 --burst 60 --idle 120 | tee nvme_load.log
+sudo ./fio/nvme_load.sh --dir <test-folder> --hours 0.25 --burst 60 --idle 120 | tee nvme_load.log
 ```
 
 While it runs, watch the dashboard (set the time range to "Past 15 minutes").
@@ -220,14 +244,14 @@ While it runs, watch the dashboard (set the time range to "Past 15 minutes").
 - In the terminal, a `start:` line, then `burst 1: randwrite ...`, `burst 2: randread ...`, and so on; at the end, `stopped, test file removed`.
 - On the dashboard, "Load bursts" bars that line up with spikes in IOPS, throughput and utilization, and usually a rise in temperature.
 
-If the script refuses to start because the folder "isn't an NVMe device", use the folder you proved in Step 4.
+If the script refuses to start because the folder "isn't an NVMe device", use the `<test-folder>` you proved in Step 4.
 
 ### Step 12: The real run (overnight)
 
 Defaults: 8 hours, with 2-minute bursts every 10 minutes. This keeps running after you log out:
 
 ```bash
-sudo -v && sudo nohup ./fio/nvme_load.sh --dir /mnt/nvme --hours 8 > nvme_load.log 2>&1 &
+sudo -v && sudo nohup ./fio/nvme_load.sh --dir <test-folder> --hours 8 > nvme_load.log 2>&1 &
 tail -f nvme_load.log        # Ctrl+C stops watching; the test keeps running
 ```
 
@@ -235,13 +259,15 @@ The machine is kept awake while it runs. If you stop the test early by killing i
 
 ### Step 13: Pull the report
 
-When the run is over (or at any point during it), use the hostname from Step 6:
+When the run is over (or at any point during it), use the hostname from Step 6 and the disk name from Step 4:
 
 ```bash
-python3 api/nvme_report.py --host my-server --log nvme_load.log
+python3 api/nvme_report.py --host <hostname> --disk <disk> --log nvme_load.log
 ```
 
-Add `--disk <name>` if your disk isn't `nvme0n1`. For the PNG chart, install matplotlib first: `sudo apt install python3-matplotlib` or `pip install matplotlib`.
+If the machine has more than one NVMe drive, add `--nvme-device <drive>` so temperature and wear come only from the drive you tested.
+
+For the PNG chart, install matplotlib first: `pip install matplotlib`, or your distribution's package (often `python3-matplotlib`).
 
 **You should see:** the report printed to the terminal, and three files:
 
@@ -264,10 +290,11 @@ These files are ignored by git, since they contain your hostname. `No data retur
 | I want to... | Run |
 |---|---|
 | Change alert thresholds | `python3 api/create_monitors.py --temp-critical 75 --temp-warning 68 --notify ...`. Updates in place. |
-| Add a drive or tags on the machine | `sudo ./agent/setup_nvme_monitoring.sh -d /dev/nvme0 -d /dev/nvme1 -t env:lab`. Rewrites the config. |
+| Add a drive or tags on the machine | `sudo ./agent/setup_nvme_monitoring.sh -d <drive> -d <another-drive> -t env:lab`. Rewrites the config, so list every drive you want monitored. |
 | Add another machine | Steps 1-7 on that machine. The existing dashboard and alerts pick it up automatically. |
-| Report on a past window | `python3 api/nvme_report.py --host my-server --from "2026-12-17 22:00" --to "2026-12-18 06:00"` |
+| Report on a past window | `python3 api/nvme_report.py --host <hostname> --disk <disk> --from "YYYY-MM-DD HH:MM" --to "YYYY-MM-DD HH:MM"` |
 | Remove the dashboard / alerts | `python3 api/create_dashboard.py --delete` and `python3 api/create_monitors.py --delete` |
+| Remove the test folder | `sudo rmdir <test-folder>` |
 | Remove the check from a machine | `sudo ./agent/setup_nvme_monitoring.sh --uninstall` |
 | Revoke access entirely | Delete the API and application keys in Datadog's Organization Settings |
 
@@ -279,16 +306,16 @@ These files are ignored by git, since they contain your hostname. `No data retur
 [ ] 1  ls /dev/nvme*                                         NVMe visible
 [ ] 2  git clone ... && chmod +x ...                         code ready
 [ ] 3  sudo ./agent/setup_nvme_monitoring.sh --tools-only    SMART readable
-[ ] 4  sudo TARGET_DIR=<dir> fio fio/nvme_check.fio          Disk stats shows nvme…   → disk name
+[ ] 4  sudo TARGET_DIR=<test-folder> fio fio/nvme_check.fio  Disk stats shows nvme…   → disk name
 [ ] 5  Datadog Agent installed                               datadog-agent status OK
 [ ] 6  sudo ./agent/setup_nvme_monitoring.sh                 check runs               → hostname
 [ ] 7  Metrics Explorer: nvme.temperature_c, system.io.await data arriving
 [ ] 8  .env with DD_API_KEY, DD_APP_KEY, DD_SITE
-[ ] 9  python3 api/create_dashboard.py                       dashboard link
+[ ] 9  python3 api/create_dashboard.py --disk <disk>         dashboard link
 [ ] 10 python3 api/create_monitors.py --notify ...           5 monitors
-[ ] 11 sudo ./fio/nvme_load.sh --dir <dir> --hours 0.25 ...  bursts visible on dashboard
+[ ] 11 sudo ./fio/nvme_load.sh --dir <test-folder> --hours 0.25 ...  bursts visible on dashboard
 [ ] 12 overnight run                                         nvme_load.log
-[ ] 13 python3 api/nvme_report.py --host <hostname> --log nvme_load.log   report files
+[ ] 13 python3 api/nvme_report.py --host <hostname> --disk <disk> --log nvme_load.log   report files
 ```
 
 Stuck? See **Troubleshooting** at the end of the [README](README.md#troubleshooting).
