@@ -128,7 +128,9 @@ The tests delete their own files when they finish, but keep the folder until you
    | `app.datadoghq.eu` | `datadoghq.eu` |
    | `ap1.datadoghq.com` | `ap1.datadoghq.com` |
 
-3. Go to **Integrations → Agent**, pick your Linux distribution, and run the one-line install command it shows on the NVMe machine.
+3. Go to **Integrations → Install Agents** and pick your Linux distribution. You want the regular Agent that runs directly on a Linux machine, not the Kubernetes, container or cloud service options.
+   Leave optional extras such as the OpenTelemetry Collector, APM and log collection off; this project doesn't need them.
+4. Run the one-line install command it shows on the NVMe machine.
    That command contains your API key. Don't paste it anywhere public or commit it.
 
 **You should see:** after a minute, `sudo datadog-agent status` prints a long report with `API Key status: API Key valid`. In Datadog, **Infrastructure → Host Map** shows your machine.

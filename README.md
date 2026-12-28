@@ -85,7 +85,7 @@ python3 api/nvme_report.py --host <hostname> --disk <disk> --log nvme_load.log
 
 ## 1. Install the check
 
-In Datadog, go to **Integrations → Agent**, pick your OS and run the install command. Then on the machine:
+In Datadog, go to **Integrations → Install Agents**, pick your Linux distribution and run the install command. Then on the machine:
 
 ```bash
 sudo ./agent/setup_nvme_monitoring.sh --help
