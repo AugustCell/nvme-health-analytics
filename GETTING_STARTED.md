@@ -250,14 +250,32 @@ If the script refuses to start because the folder "isn't an NVMe device", use th
 
 ### Step 12: The real run (overnight)
 
-Defaults: 8 hours, with 2-minute bursts every 10 minutes. This keeps running after you log out:
+> **⚠️ Heat:** this test can make the SSD hot. Before you start, look at the temperature peaks from Step 11 on the dashboard:
+>
+> - **Below about 65 °C:** fine for most drives. Go ahead.
+> - **65-70 °C:** improve the airflow, or make the bursts shorter (e.g. `--burst 30`), then repeat Step 11.
+> - **Above 70 °C:** don't run the overnight test until the drive has better cooling.
+>
+> Many consumer SSDs are rated for up to 70 °C, but limits vary, so check your drive's datasheet. Most drives slow themselves down when they get too hot, which also skews the results. The Step 10 alerts use a 5-minute average and can miss short spikes, so check the graph during the first hour.
+
+> **⚠️ Wear:** half of the bursts write to the drive, and SSDs can only take a limited amount of writing. One overnight run can write a terabyte or more. That's a small part of most drives' rated endurance (the "TBW" figure in the datasheet), but **don't run this every night or on a schedule**. The health monitoring from Part B carries on without it.
+>
+> To estimate the writes first, run Step 13 on your Step 11 log and multiply "Host data written during run" by about 10. To write less, lower `--hours`, or test reads only with `--phases randread,read`.
+
+This runs for 8 hours, with a 1-minute burst followed by an 8-minute pause so the drive can cool down. The script's default burst is 2 minutes; `--burst 60` halves that to limit heat and wear. The test keeps running after you log out:
 
 ```bash
-sudo -v && sudo nohup ./fio/nvme_load.sh --dir <test-folder> --hours 8 > nvme_load.log 2>&1 &
+sudo -v && sudo nohup ./fio/nvme_load.sh --dir <test-folder> --hours 8 --burst 60 > nvme_load.log 2>&1 &
 tail -f nvme_load.log        # Ctrl+C stops watching; the test keeps running
 ```
 
-The machine is kept awake while it runs. If you stop the test early by killing it, check that `fio-test.bin` was removed from your test folder, and delete it if not.
+The machine is kept awake while it runs. To stop the test early, for example because the drive is too hot:
+
+```bash
+sudo pkill -f '^[^ ]*bash .*nvme_load.sh'; sudo pkill -x fio    # also stops any other fio running on this machine
+```
+
+Then check that `nvme_load.log` ends with `stopped, test file removed`. If it doesn't, delete `fio-test.bin` from your test folder yourself.
 
 ### Step 13: Pull the report
 
